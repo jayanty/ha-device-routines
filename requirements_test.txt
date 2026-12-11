@@ -7,7 +7,7 @@ pytest-homeassistant==2026.12.2
 # The harness brings pytest and pytest-asyncio at the versions it needs; coverage is ours.
 pytest-cov==7.1.0
 hypothesis==6.169.0
-mypy==2.4.0
+mypy==2.4.1
 ruff==0.17.0
 pre-commit==4.7.0
 types-PyYAML==6.0.12.20260906
