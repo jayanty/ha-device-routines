@@ -62,7 +62,7 @@ from homeassistant.util.async_ import get_scheduled_timer_handles
 from homeassistant.util.file import write_utf8_file_atomic
 from homeassistant.util.yaml import dump, load_yaml, parse_yaml
 import pytest
-from pytest_homeassistant_custom_component.common import (
+from pytest_homeassistant.common import (
     MockPlatform,
     async_capture_events,
     async_fire_time_changed,

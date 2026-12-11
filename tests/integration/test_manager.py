@@ -22,7 +22,7 @@ from homeassistant.helpers import (
 )
 from homeassistant.util import dt as dt_util
 import pytest
-from pytest_homeassistant_custom_component.common import (
+from pytest_homeassistant.common import (
     MockConfigEntry,
     async_capture_events,
     async_fire_time_changed,
@@ -140,7 +140,8 @@ async def test_opt_in_through_the_label_and_through_async_opt_in_are_equivalent_
     again = await manager.async_opt_in(home.fan)
     dr.async_get(hass).async_update_device(home.lamp, labels={markers.LABEL_ID})
     await hass.async_block_till_done()
-    dr.async_get(hass).async_update_device(home.lamp, labels={markers.LABEL_ID, "spare"})
+    spare = lr.async_get(hass).async_create("Spare").label_id
+    dr.async_get(hass).async_update_device(home.lamp, labels={markers.LABEL_ID, spare})
     await hass.async_block_till_done()
 
     assert (first.opted_in, first.changed, again.changed) == (True, True, False)

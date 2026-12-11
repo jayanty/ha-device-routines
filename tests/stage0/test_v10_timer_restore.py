@@ -14,7 +14,7 @@ from typing import Any
 from homeassistant.core import CoreState, Event, HomeAssistant, State
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import (
+from pytest_homeassistant.common import (
     async_fire_time_changed,
     async_mock_service,
     mock_restore_cache,

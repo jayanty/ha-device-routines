@@ -32,7 +32,7 @@ from homeassistant.helpers import issue_registry as ir
 import probatio as vol
 
 from . import maintenance
-from .const import DOMAIN
+from .const import DOMAIN, TROUBLESHOOTING_URL
 from .ha_adapter import AdapterError, AdapterReport
 from .models import RoutineView
 
@@ -76,9 +76,6 @@ _ERRORS: Final = frozenset({ADAPTER_INCOMPATIBLE, AUTOMATION_LOAD_FAILED})
 
 # Where a person acts on an issue that has no fix flow. A `homeassistant://` link opens a
 # page of the Home Assistant frontend, as core's own issues do.
-TROUBLESHOOTING_URL: Final = (
-    "https://github.com/jayanty/ha-device-routines/blob/main/docs/user-guide.md#troubleshooting"
-)
 HELPERS_URL: Final = "homeassistant://config/helpers"
 AUTOMATIONS_URL: Final = "homeassistant://config/automation/dashboard"
 _LEARN_MORE: Final[Mapping[str, str]] = {
@@ -177,7 +174,13 @@ def async_sync_adapter_issue(hass: HomeAssistant, report: AdapterReport) -> None
         severity=ir.IssueSeverity.ERROR,
         translation_key=ADAPTER_INCOMPATIBLE,
         translation_placeholders={
-            "capabilities": ", ".join(report.failed),
+            # Each capability with what the core lacks for it, when the check says so.
+            "capabilities": ", ".join(
+                f"{capability} ({report.details[capability]})"
+                if capability in report.details
+                else capability
+                for capability in report.failed
+            ),
             "ha_version": HA_VERSION,
         },
     )

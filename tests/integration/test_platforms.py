@@ -19,11 +19,14 @@ from unittest.mock import AsyncMock
 from homeassistant.const import EntityCategory, Platform
 from homeassistant.core import HomeAssistant, State
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers import device_registry as dr, entity_registry as er, restore_state
-from homeassistant.helpers.restore_state import RestoredExtraData, StoredState
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+from pytest_homeassistant.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+    mock_restore_cache_with_extra_data,
+)
 
 from custom_components.device_routines import compiler, ha_adapter, maintenance
 from custom_components.device_routines.const import DOMAIN, PLATFORMS
@@ -1010,14 +1013,14 @@ async def test_restored_runtime_is_handed_to_the_manager_when_the_controls_are_a
 ) -> None:
     later = dt_util.utcnow().replace(microsecond=0) + timedelta(hours=2)
     runtime = RestoredRuntime(paused_until=later, override=True, last_change_source=Source.USER)
-    stored = restore_state.async_get(hass)
-    now = dt_util.utcnow()
-    stored.last_states[PAUSED] = StoredState(
-        State(PAUSED, later.isoformat()), RuntimeExtraData(runtime), now
-    )
-    # Unreadable data restores nothing rather than clearing what the other control holds.
-    stored.last_states[OVERRIDE] = StoredState(
-        State(OVERRIDE, "on"), RestoredExtraData({"last_change_source": "ghost"}), now
+    mock_restore_cache_with_extra_data(
+        hass,
+        [
+            (State(PAUSED, later.isoformat()), RuntimeExtraData(runtime).as_dict()),
+            # Unreadable data restores nothing rather than clearing what the other
+            # control holds.
+            (State(OVERRIDE, "on"), {"last_change_source": "ghost"}),
+        ],
     )
 
     await manager.async_opt_in(home.fan)

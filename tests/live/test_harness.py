@@ -51,7 +51,7 @@ conftest.ENV = Path(__file__).with_name("live.env")
 
 
 def test_the_plugin_runs_this_session(pytestconfig):
-    assert pytestconfig.pluginmanager.has_plugin("homeassistant")
+    assert pytestconfig.pluginmanager.has_plugin("pytest_homeassistant")
 
 
 class Answer(http.server.BaseHTTPRequestHandler):

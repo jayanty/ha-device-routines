@@ -80,7 +80,6 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.sun import get_astral_event_date
-from homeassistant.helpers.typing import UNDEFINED
 from homeassistant.util import dt as dt_util
 
 from . import compiler, ha_adapter, maintenance, markers, migration, nextrun, repairs
@@ -1633,14 +1632,14 @@ class RoutineManager:
         assert entry is not None  # noqa: S101  # the registry just named it
         desired = f"{markers.ENTITY_ID_PREFIX}{self._slug(routine)}"
         device = self._device(routine.device_id)
-        area = device.area_id if device and self.settings.assign_area else UNDEFINED
+        area = device.area_id if device and self.settings.assign_area else ha_adapter.UNCHANGED
         ha_adapter.async_update_registry_entity(
             self.hass,
             entity_id,
             new_entity_id=(
                 desired
                 if desired != entity_id and not registry.async_is_registered(desired)
-                else UNDEFINED
+                else ha_adapter.UNCHANGED
             ),
             labels={*entry.labels, self._label()},
             categories={**entry.categories, "automation": self._category()},

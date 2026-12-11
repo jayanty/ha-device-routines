@@ -27,9 +27,8 @@ from homeassistant.core import Event, HomeAssistant
 from homeassistant.setup import async_setup_component
 from homeassistant.util.yaml import dump, parse_yaml
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
-import custom_components.device_routines as integration
 from custom_components.device_routines import compiler, ha_adapter, markers, migration, settings
 from custom_components.device_routines.config_flow import DeviceRoutinesConfigFlow
 from custom_components.device_routines.const import DOMAIN, INTEGRATION_TITLE
@@ -332,7 +331,6 @@ def phase_1_entry(**overrides: Any) -> MockConfigEntry:
 def test_the_entry_minor_version_is_the_options_version() -> None:
     assert DeviceRoutinesConfigFlow.VERSION == migration.ENTRY_VERSION
     assert DeviceRoutinesConfigFlow.MINOR_VERSION == settings.OPTIONS_VERSION == 2
-    assert integration.async_migrate_entry is migration.async_migrate_entry
 
 
 async def test_async_migrate_entry_migrates_phase_1_options(hass: HomeAssistant) -> None:

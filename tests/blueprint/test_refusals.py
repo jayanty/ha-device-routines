@@ -20,7 +20,7 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant, ServiceCall
 import pytest
-from pytest_homeassistant_custom_component.common import async_mock_service
+from pytest_homeassistant.common import async_mock_service
 
 from tests.blueprint.conftest import (
     DEVICE_ID,

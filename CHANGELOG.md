@@ -6,6 +6,38 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+Home Assistant 2026.11 and 2026.12. Requires Home Assistant 2026.11.0 or newer.
+
+### Fixed
+
+- Device Routines starts on Home Assistant 2026.11 and 2026.12. Version 1.0.1 did not:
+  Home Assistant 2026.11 moved names the integration imported, so after an update the
+  integration read "Not loaded" with the reason in the log only. The routines kept
+  running all along, because Home Assistant runs them as automations.
+- Reading which automations are routines, and which countdowns ran out during a restart,
+  works on Home Assistant 2026.11 and 2026.12, which keep both in new places.
+
+### Added
+
+- When Device Routines cannot start, it says why on screen. Settings, Repairs shows
+  "Device Routines could not start" with the installed version, the Home Assistant
+  version, the reason in one line and the file and line of Device Routines it came from;
+  the integration under Settings, Devices and services shows "Failed to set up" with the
+  same reason; the log holds the full error once. The issue clears by itself at the next
+  good start. See "If Device Routines does not start" in the user guide.
+- The Repairs issue for a Home Assistant version that lacks something routine editing
+  needs now says what is missing.
+
+### Changed
+
+- Requires Home Assistant 2026.11.0 or newer (was 2026.10.2). Tested on 2026.11.0,
+  2026.11.3 and 2026.12.2.
+- Development: the test harness is the Home Assistant project's own
+  `pytest-homeassistant`, pinned with the core at 2026.12.2. CI runs the tests on the
+  minimum, the pinned and the latest Home Assistant, and a daily run tests the newest
+  one, pre releases included, so a release that breaks the integration is known before
+  anybody updates.
+
 ## [1.0.1] - 2026-10-23
 
 The first start of this version moves every routine to routine blueprint input schema 3

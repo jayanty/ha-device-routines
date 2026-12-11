@@ -21,14 +21,14 @@ from homeassistant.data_entry_flow import FlowResult, FlowResultType
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 from homeassistant.setup import async_setup_component
 import pytest
-from pytest_homeassistant_custom_component.common import (
+from pytest_homeassistant.common import (
     MockConfigEntry,
     async_capture_events,
     async_fire_time_changed,
 )
 
 from custom_components.device_routines import ha_adapter, maintenance, markers, repairs
-from custom_components.device_routines.const import DOMAIN
+from custom_components.device_routines.const import DOMAIN, TROUBLESHOOTING_URL
 from custom_components.device_routines.manager import RoutineManager
 from custom_components.device_routines.models import Status
 from custom_components.device_routines.summary import DEBOUNCE_SECONDS as SUMMARY_DEBOUNCE
@@ -177,7 +177,10 @@ async def test_adapter_incompatible_is_raised_while_a_capability_fails_and_clear
     monkeypatch.setattr(
         ha_adapter,
         "check",
-        lambda _hass: ha_adapter.AdapterReport(failed=(ha_adapter.CAPABILITY_WRITE,)),
+        lambda _hass: ha_adapter.AdapterReport(
+            failed=(ha_adapter.CAPABILITY_WRITE, ha_adapter.CAPABILITY_RESTORE),
+            details={ha_adapter.CAPABILITY_RESTORE: "missing: last_states"},
+        ),
     )
     await manager.async_reconcile()
 
@@ -185,9 +188,10 @@ async def test_adapter_incompatible_is_raised_while_a_capability_fails_and_clear
     assert issue is not None
     assert not issue.is_fixable
     assert issue.severity is ir.IssueSeverity.ERROR
-    assert issue.learn_more_url == repairs.TROUBLESHOOTING_URL
+    assert issue.learn_more_url == TROUBLESHOOTING_URL
+    # Each capability, with what the core lacks for it when the check says so (L87).
     assert issue.translation_placeholders == {
-        "capabilities": ha_adapter.CAPABILITY_WRITE,
+        "capabilities": "write_automations, restore_state (missing: last_states)",
         "ha_version": HA_VERSION,
     }
 

@@ -1,0 +1,60 @@
+name: Core canary
+
+# The newest Home Assistant, pre releases included, against the released integration,
+# every day (decision L86). On 2026-12-10 an update to core 2026.12 stopped the
+# integration at import (core 2026.11 had moved a name) and nothing had said so: the
+# latest leg of ci.yml runs only on a push, never fails a run, and its harness had
+# quietly held the core two releases back. This workflow runs when nobody pushes,
+# refuses a core that is not the newest one published, and fails: GitHub then mails the
+# owner, in the beta week of a release, before anybody updates.
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  canary:
+    name: newest core
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+      - run: pip install -r requirements_test.txt
+      - name: Install the newest core and its harness, pre releases included
+        run: pip install --upgrade --pre pytest-homeassistant homeassistant
+      - name: The core under test is the newest one published
+        run: |
+          python - <<'PY'
+          from importlib.metadata import version
+          import json
+          from urllib.request import urlopen
+
+          from packaging.version import Version
+
+          with urlopen("https://pypi.org/pypi/homeassistant/json", timeout=60) as response:
+              releases = json.load(response)["releases"]
+          newest = max(
+              Version(name)
+              for name, files in releases.items()
+              if files and not all(file["yanked"] for file in files)
+          )
+          installed = Version(version("homeassistant"))
+          print(f"Home Assistant {installed} is under test; the newest published is {newest}.")
+          if installed < newest:
+              raise SystemExit(
+                  f"::error::The canary cannot install Home Assistant {newest}: the harness "
+                  "has no release for it yet, or it needs a newer Python. Nothing tests it."
+              )
+          PY
+      - run: pytest -m "not live"

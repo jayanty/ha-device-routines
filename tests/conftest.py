@@ -2,34 +2,25 @@
 
 from __future__ import annotations
 
-import shutil
-
 from homeassistant.core import HomeAssistant
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry, get_test_config_dir
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.device_routines.config_flow import DeviceRoutinesConfigFlow
 from custom_components.device_routines.const import DOMAIN, INTEGRATION_TITLE
 
 
-@pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
-    """Load custom_components/device_routines in every test."""
-    return
-
-
 @pytest.fixture
 def hass_config_dir(tmp_path_factory: pytest.TempPathFactory) -> str:
-    """Give every test its own copy of the harness config directory.
+    """Give every test its own empty config directory.
 
     Setting the integration up installs the routine blueprint into the config directory
-    (TECH_SPEC 7 step 2); the default directory lives inside the harness package and is
-    shared by every test run, so each test writes into its own temporary copy instead,
-    apart from `tmp_path`, which tests use for their own files.
+    (TECH_SPEC 7 step 2); the harness default is one directory under `tests/` shared by
+    every test, so each test writes into its own temporary one instead, apart from
+    `tmp_path`, which tests use for their own files. The harness `hass` fixture loads
+    `custom_components/device_routines` by itself (decision L86).
     """
-    config_dir = tmp_path_factory.mktemp("config")
-    shutil.copytree(get_test_config_dir(), config_dir, symlinks=True, dirs_exist_ok=True)
-    return str(config_dir)
+    return str(tmp_path_factory.mktemp("config"))
 
 
 @pytest.fixture

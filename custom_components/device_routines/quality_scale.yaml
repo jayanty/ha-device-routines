@@ -135,10 +135,12 @@ rules:
   test-before-setup:
     status: exempt
     comment: >-
-      There is no connection a retry could fix. An incompatible core raises the Repairs
-      issue `adapter_incompatible` instead of failing setup, because the routines keep
-      running without the integration; only a Store written by a newer version refuses
-      setup, with a translated error (decision L42).
+      There is no connection a retry could fix. An incompatible core that still imports
+      raises the Repairs issue `adapter_incompatible` instead of failing setup, because
+      the routines keep running without the integration. A Store written by a newer
+      version refuses setup with a translated error (decision L42), and a core on which
+      the integration does not import, or a setup that raises, fails setup with the
+      translated `setup_failed` reason and its Repairs issue (decision L87).
 
   unique-config-entry:
     status: done
@@ -295,7 +297,8 @@ rules:
     comment: >-
       The user guide's Troubleshooting section covers the Health states and attributes,
       every Repairs issue with its fix (`tests/integration/test_repairs.py`) and
-      diagnostics; the `adapter_incompatible` issue links to it.
+      diagnostics, and starts with what to do when the integration does not start; the
+      `adapter_incompatible` and `setup_failed` issues link to it.
 
   docs-use-cases:
     status: done

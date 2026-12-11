@@ -848,6 +848,10 @@
     }
   },
   "issues": {
+    "setup_failed": {
+      "title": "Device Routines could not start",
+      "description": "Device Routines {version} could not start on Home Assistant {ha_version}.\n\nReason: `{error}`\n\nWhere: `{where}`\n\nThe routines you already have keep running, because Home Assistant runs them as automations. The controls on the device pages, the Schedule sensors and the console are missing until Device Routines starts.\n\nMost often the installed version does not support this Home Assistant version yet: update Device Routines, then restart Home Assistant. If the latest version is installed already, report the reason above at [the issue tracker]({issues_url}); the Home Assistant log holds the full error. This issue clears by itself once Device Routines starts."
+    },
     "adapter_incompatible": {
       "title": "Device Routines cannot read automations on this Home Assistant version",
       "description": "Home Assistant {ha_version} does not offer what Device Routines needs for: {capabilities}. Schedule sensors stay as they were and routines keep running. Update Device Routines; the issue clears by itself once a compatible version loads."
@@ -961,6 +965,9 @@
     }
   },
   "exceptions": {
+    "setup_failed": {
+      "message": "Device Routines {version} could not start on Home Assistant {ha_version}: {error} ({where}). Settings, Repairs says what to do."
+    },
     "refused_action": {
       "message": "Device Routines never schedules {action}, because it would weaken safety or security."
     },

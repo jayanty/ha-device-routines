@@ -175,6 +175,8 @@ Write algorithm (PRD 7.2 in detail): a per device `asyncio.Lock`; read the curre
 
 The only module allowed to touch internals. Each capability is one small function with a version guard and a fallback. `check(hass) -> AdapterReport` runs at setup: a failed capability disables editing (the config entities become unavailable with a translated reason) and raises the single Repairs issue `adapter_incompatible`, while routines keep running.
 
+Note (decision L86, core 2026.11 and 2026.12): where a literal or a probe does, the adapter imports no name a core release can move. It spells the timer's `active` state and `finishes_at` attribute, keys the automation component by its domain, and carries its own `UNCHANGED` sentinel for a registry field it leaves alone. A value the core has kept under several names (the blueprint inputs of an automation entity, the lookup of the restore state cache) is read through the list of those names, `check` fails the capability when none exists, and `AdapterReport.details` says what is missing, which the issue shows. What the adapter still imports can move again: Section 4.13 makes that visible.
+
 | Capability | Primary path | Fallback |
 | --- | --- | --- |
 | Read automation configs and references | `automations_with_entity`, `automations_with_device`, `automations_with_area`, `automations_with_label` from the automation component, and the entity's `raw_config` (Stage 0 V2: the same config the `automation/config` WebSocket command returns, for UI and YAML automations alike). Device triggers, conditions and actions name entities by registry id, so every entity reference is resolved with `entity_registry.async_resolve_entity_id` before use and an unresolved one is dropped; the core's own `search/related` fails on such automations because it splits the raw id. Helper results include entities that are only read (triggers, conditions), so the summary still keeps action targets only, and entities named only inside templates are invisible to the helpers. The helpers never expand an id (Stage 0, A3 harness), so discovery for a device also asks `automations_with_area` for the device's area and each entity's own area, `automations_with_floor` for those areas' floors and `automations_with_label` for the device's and the entities' labels, and then keeps only actions whose domain matches one of the device's entities. An automation entity without a config (a restored, unavailable registry entry, or a YAML automation ignored for a duplicate id) is skipped | None needed; these are public helpers |
@@ -249,7 +251,8 @@ Rule: self heal first, raise only when a human decision is genuinely required, a
 
 | Issue id | Raised when | Fix flow |
 | --- | --- | --- |
-| `adapter_incompatible` | `check` fails | Not fixable; names the capability and the core version; clears when a compatible build loads |
+| `setup_failed` | A module of the integration does not import on this core, or the entry's setup raises (Section 4.13) | Not fixable; names the installed version, the core version, the error in one line and the integration's own file and line; links to the user guide and the issue tracker; clears when the entry loads or is removed |
+| `adapter_incompatible` | `check` fails | Not fixable; names the capability, what is missing and the core version; clears when a compatible build loads |
 | `blueprint_modified` | The installed file hash differs from the shipped one and from the last one we installed | One step: reinstall the shipped file and reload automations |
 | `invalid_inputs` | Sync back found an invalid shape or a refused action | One step: restore `last_valid_inputs` |
 | `detached_routine` | An owned automation lost `use_blueprint` | One step: create a new routine; the detached automation is never touched |
@@ -278,6 +281,18 @@ Reads `.deployed` next to the component (when present) and `manifest.json`; comp
 - `user` step: single instance, no fields; creates the entry, then shows the optional `suggestions` step listing the devices the SummaryCoordinator flagged (all unchecked, with Skip); a selection opts them in.
 - Options flow: `settings` (every Section 3.9 key with selectors and descriptions), `devices` (device picker filtered to eligible devices, prefilled with the opted in set), `suggestions` (the same screen as setup, repeatable).
 - `async_remove_entry` applies `on_removal`: keep runs take control on every owned automation with the description Formerly managed by Device Routines and removes the blueprint when nothing uses it; delete removes owned automations and their helpers.
+- The core imports this module before it sets the entry up, so at module level it imports `const` and the pure `settings` only (Section 4.13).
+
+### 4.13 The doorway: \_\_init\_\_.py, startup.py and runtime.py (decision L87)
+
+A start that fails says why on screen. The core reports an integration that does not import, or whose setup raises, in its log only; the entry reads "Not loaded" or "Failed to set up" and nothing else.
+
+- `__init__.py` is the doorway and holds no behavior. At module level it imports `startup`, `const` and a few public core names. Each entry point first asks `startup.async_import_failure`, then imports `runtime.py` (the entry's setup, unload and removal, and `DeviceRoutinesRuntimeData`) or `migration.py` and hands over.
+- `startup.import_failure()` imports every module of the package (in the import executor) and returns the first failure: the error in one line, cut at 300 characters, the deepest line of the integration's own code in the traceback, and the traceback.
+- `startup.async_report(hass, failure)` raises the `setup_failed` issue of Section 4.8, logs the traceback once per distinct failure, and returns a `ConfigEntryError` with the `setup_failed` translation, which the doorway raises so the entry shows the same sentence. `startup.async_clear` deletes the issue when the entry loads or is removed.
+- An exception out of `runtime.async_setup_entry` is reported the same way. `ConfigEntryNotReady`, `ConfigEntryAuthFailed` and `ConfigEntryError` pass through: they already carry their meaning.
+- `async_setup` answers True when the import check fails, so the entry's setup runs and carries the reason.
+- Rule, held by `tests/test_repository.py`: at module level `__init__.py`, `startup.py` and `config_flow.py` import nothing of the integration but `const`, `startup` and the pure modules. A failure inside these three, or of the public core names they import, is the one case still reported by the core alone.
 
 ## 5. Blueprint specification
 
@@ -411,9 +426,12 @@ Layout per PRD 7.4 plus `tools/ha_package/`, `tools/make_denylist.py`, `tools/st
 
   Note: superseded by decision L1 (`docs/decisions-log.md`): Python 3.14 locally and in CI, because core 2026.10 requires it.
 
-- `.github/workflows/ci.yml` on push and pull request to `dev` and `main`, jobs: `lint`, `typecheck`, `test` (a matrix with the pinned core and the latest core, the latter as continue on error until it passes), `hassfest`, `hacs` (the HACS action), `privacy`, `style`, `deploy-tool-parity` (fetches `tools/ha_deploy.py` from the `ha-device-links` main branch and diffs; skipped when the sibling repository or file does not exist) and `promote` (needs every other job; runs only on push to `dev`; moves the `dev-stable` tag to the commit with a forced tag push; permissions `contents: write`).
+  Note: superseded by decision L86: the harness is `pytest-homeassistant`, the Home Assistant authors' own package, released with the core under the same version number, so `requirements_test.txt` pins both to one version (2026.12.2). `pytest-homeassistant-custom-component` stopped at core 2026.10.4. `addopts` carries `-p no:respx`, and `pytest-cov` is a requirement of its own.
+
+- `.github/workflows/ci.yml` on push and pull request to `dev` and `main`, jobs: `lint`, `typecheck`, `test` (a matrix with the pinned core and the latest core, the latter as continue on error until it passes; since decision L86 three legs: `minimum`, the core `hacs.json` names, `pinned` and `latest`, the first two blocking `promote`), `hassfest`, `hacs` (the HACS action), `privacy`, `style`, `deploy-tool-parity` (fetches `tools/ha_deploy.py` from the `ha-device-links` main branch and diffs; skipped when the sibling repository or file does not exist) and `promote` (needs every other job; runs only on push to `dev`; moves the `dev-stable` tag to the commit with a forced tag push; permissions `contents: write`).
 - `.github/workflows/release.yml` on a `v*` tag: verifies that `manifest.json` carries the tag version, builds the console bundle (from Phase 4), zips `custom_components/device_routines` as `device_routines.zip`, creates the GitHub release with notes from `CHANGELOG.md`; a `-beta.N` tag becomes a pre release.
 - Branches: `dev` is the working branch; `main` is protected (all CI jobs required, no force pushes, no deletions, linear history) and receives merges from `dev` at phase exits and for releases. Conventional commits; `CHANGELOG.md` in Keep a Changelog format; the version bump in `manifest.json` lands in the release commit.
+- `.github/workflows/core-canary.yml` (decision L86), daily and on demand, on `main`: installs the newest core and harness, pre releases included, fails when the core it could install is not the newest one published, then runs the suite. It never continues on error: a failed run mails the repository owner, in the beta week of a core release.
 - Dependabot for GitHub Actions and pip, monthly.
 
 ## 10. Deployment pipeline

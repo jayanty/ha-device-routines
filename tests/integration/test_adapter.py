@@ -14,6 +14,7 @@ import hashlib
 import json
 import logging
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 from homeassistant.components import automation as automation_component, websocket_api
@@ -30,11 +31,12 @@ from homeassistant.helpers import (
     label_registry as lr,
     restore_state,
 )
+from homeassistant.helpers.restore_state import StoredState
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util, yaml as ha_yaml
 from homeassistant.util.yaml import dump, parse_yaml
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry, mock_restore_cache
+from pytest_homeassistant.common import MockConfigEntry, mock_restore_cache
 
 from custom_components.device_routines import ha_adapter, markers
 
@@ -921,15 +923,17 @@ async def test_create_update_delete_timer_and_schedule_with_chosen_id_and_label(
     assert plain == "timer.robot_vacuum_run"
 
 
-async def test_a_helper_does_not_keep_a_device_on_this_core(
+async def test_the_adapter_attaches_no_device_to_a_helper(
     hass: HomeAssistant, system_user: str, caplog: pytest.LogCaptureFixture
 ) -> None:
     """Canary for a spec finding: timer and schedule entities have no config entry.
 
-    Core 2026.10 clears the device of such an entity whenever it is added again (an
-    entity id change, a restart) and logs a deprecation that breaks in 2027.8, so the
-    adapter does not attach helpers to devices; the label and the entity id tie them to
-    their routine. A core that keeps the device fails this test and reopens the choice.
+    Core 2026.10 cleared the device of such an entity whenever it was added again (an
+    entity id change, a restart) and logged a deprecation that breaks in 2027.8. Core
+    2026.11 keeps the device through an entity id change and still refuses it when the
+    entity is added. So the adapter attaches no helper to a device on any core; the
+    label and the entity id tie a helper to its routine (decision L86). A core that
+    clears the device again, or logs here, fails this test and reopens the choice.
     """
     config_entry = MockConfigEntry(domain="test")
     config_entry.add_to_hass(hass)
@@ -940,6 +944,7 @@ async def test_a_helper_does_not_keep_a_device_on_this_core(
     )
     timer = await ha_adapter.async_create_helper(hass, system_user, "timer", "Living room fan")
     registry = er.async_get(hass)
+    assert registry.async_get(timer).device_id is None  # type: ignore[union-attr]
 
     ha_adapter.async_update_registry_entity(hass, timer, device_id=device.id)
     assert registry.async_get(timer).device_id == device.id  # type: ignore[union-attr]
@@ -948,8 +953,8 @@ async def test_a_helper_does_not_keep_a_device_on_this_core(
     )
     await hass.async_block_till_done()
 
-    assert registry.async_get(renamed).device_id is None  # type: ignore[union-attr]
-    assert "attach a device to an entity without a config entry" in caplog.text
+    assert registry.async_get(renamed).device_id == device.id  # type: ignore[union-attr]
+    assert "attach a device to an entity" not in caplog.text
 
 
 async def test_a_non_admin_system_user_is_refused(hass: HomeAssistant) -> None:
@@ -1100,6 +1105,32 @@ async def test_missed_timer_finishes_reads_restore_state(hass: HomeAssistant) ->
     assert missed == ["timer.ran_out"]
 
 
+async def test_missed_timer_finishes_reads_the_cache_of_an_older_core(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Before core 2026.11 the restore cache was one `last_states` dict (decision L86)."""
+    now = dt_util.utcnow()
+    ran_out = State(
+        "timer.ran_out", "active", {"finishes_at": (now - timedelta(minutes=5)).isoformat()}
+    )
+    older = SimpleNamespace(last_states={ran_out.entity_id: StoredState(ran_out, None, now)})
+    monkeypatch.setattr(restore_state, "async_get", lambda _hass: older)
+
+    assert ha_adapter.check(hass).works(ha_adapter.CAPABILITY_RESTORE)
+    assert ha_adapter.missed_timer_finishes(hass, ["timer.ran_out", "timer.never_seen"]) == [
+        "timer.ran_out"
+    ]
+
+
+async def test_missed_timer_finishes_reports_nothing_from_a_cache_it_cannot_read(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(restore_state, "async_get", lambda _hass: object())
+
+    assert not ha_adapter.check(hass).works(ha_adapter.CAPABILITY_RESTORE)
+    assert ha_adapter.missed_timer_finishes(hass, ["timer.ran_out"]) == []
+
+
 async def test_ensure_label_and_category_are_idempotent(hass: HomeAssistant) -> None:
     labels = lr.async_get(hass)
     label = ha_adapter.ensure_label(hass, "routines", "Routines", "mdi:calendar-clock")
@@ -1226,14 +1257,20 @@ def _break_restore_data(hass: HomeAssistant, patch: pytest.MonkeyPatch) -> None:
     patch.setattr(restore_state, "async_get", lambda _hass: object())
 
 
+def _drop_automation_component(hass: HomeAssistant, patch: pytest.MonkeyPatch) -> None:
+    patch.delitem(hass.data, ha_adapter._AUTOMATIONS)
+
+
 @pytest.mark.parametrize(
     ("capability", "breaks", "detail"),
     [
+        (ha_adapter.CAPABILITY_READ, _drop_automation_component, "the automation component"),
         (ha_adapter.CAPABILITY_WRITE, _drop_reload, "automation.reload"),
         (ha_adapter.CAPABILITY_WRITE, _drop_yaml_dump, "dump"),
         (ha_adapter.CAPABILITY_BLUEPRINT, _drop_add_blueprint, "async_add_blueprint"),
         (ha_adapter.CAPABILITY_HELPERS, _drop_timer_update, "timer/update"),
         (ha_adapter.CAPABILITY_RESTORE, _drop_restore_helper, "async_get"),
+        (ha_adapter.CAPABILITY_RESTORE, _break_restore_data, "async_get_stored_state"),
         (ha_adapter.CAPABILITY_RESTORE, _break_restore_data, "last_states"),
     ],
 )

@@ -18,7 +18,6 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
-from homeassistant.components.automation import DATA_COMPONENT
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 import pytest
@@ -105,7 +104,7 @@ def strings_in(config: Any) -> set[str]:
 
 def named_by_running_steps(hass: HomeAssistant) -> set[str]:
     """Return the entities the core lists for the routine that a running step names."""
-    entity = hass.data[DATA_COMPONENT].get_entity(AUTOMATION)
+    entity = hass.data["automation"].get_entity(AUTOMATION)
     assert entity is not None
     running = strings_in(without_disabled_steps(entity.raw_config))
     return {entity_id for entity_id in entity.referenced_entities if entity_id in running}

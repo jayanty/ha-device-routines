@@ -33,6 +33,7 @@ import asyncio
 from collections.abc import Callable, Collection, Iterable, Mapping
 import contextvars
 from dataclasses import dataclass, field
+from enum import Enum
 import hashlib
 import logging
 from pathlib import Path
@@ -41,7 +42,6 @@ from typing import Any, Final, Literal, cast
 from homeassistant.auth.const import GROUP_ID_ADMIN
 from homeassistant.components import automation, websocket_api
 from homeassistant.components.automation import (
-    DATA_COMPONENT,
     config as automation_config_schema,
     helpers as automation_helpers,
 )
@@ -49,7 +49,6 @@ from homeassistant.components.automation.const import DOMAIN as AUTOMATION_DOMAI
 from homeassistant.components.blueprint import models as blueprint_models
 from homeassistant.components.blueprint.const import BLUEPRINT_FOLDER, CONF_USE_BLUEPRINT
 from homeassistant.components.blueprint.errors import BlueprintException
-from homeassistant.components.timer import ATTR_FINISHES_AT, STATUS_ACTIVE
 from homeassistant.components.websocket_api.connection import ActiveConnection
 from homeassistant.components.websocket_api.http import WebSocketAdapter
 from homeassistant.config import AUTOMATION_CONFIG_PATH
@@ -61,7 +60,6 @@ from homeassistant.helpers import (
     label_registry as lr,
     restore_state,
 )
-from homeassistant.helpers.typing import UNDEFINED, UndefinedType
 from homeassistant.util import dt as dt_util, file as ha_file, yaml as ha_yaml
 from homeassistant.util.hass_dict import HassKey
 from homeassistant.util.json import json_loads
@@ -113,6 +111,40 @@ _HELPER_COMMANDS: Final = tuple(
     for operation in ("list", "create", "update", "delete")
 )
 _COMMAND_TIMEOUT: Final = 30.0
+
+# A timer's `active` state and its `finishes_at` attribute, as the state machine and the
+# restore cache hold them. Spelled out here: the timer component's own names for them
+# moved in core 2026.11, and an import that fails stops the whole integration (L86).
+_TIMER_ACTIVE: Final = "active"
+_TIMER_FINISHES_AT: Final = "finishes_at"
+
+# The automation component, which core keeps in `hass.data` under its domain. Core's own
+# name for this key is not among the names the component exports, so the adapter spells
+# the key itself and probes what it finds (L86).
+_AUTOMATIONS: HassKey[Any] = HassKey(AUTOMATION_DOMAIN)
+
+# Where an automation entity keeps its `use_blueprint` block: one public name since core
+# 2026.12, before it a private one on a loaded automation and another on one that failed
+# to load.
+_BLUEPRINT_INPUTS: Final = ("raw_blueprint_inputs", "_blueprint_inputs", "_raw_blueprint_inputs")
+
+# The restore cache's lookup: the method of core 2026.11 and later, the dict before it.
+_RESTORE_READER: Final = "async_get_stored_state"
+_RESTORE_STATES: Final = "last_states"
+
+
+class _Unchanged(Enum):
+    """The adapter's own "leave this registry field as it is" (decision L86).
+
+    Core renamed its sentinel for that in 2026.12 and drops the old names in 2027.12, so
+    the adapter keeps its own and hands the registry only the fields that change.
+    """
+
+    UNCHANGED = "unchanged"
+
+
+UNCHANGED: Final = _Unchanged.UNCHANGED
+type Unchanged = Literal[_Unchanged.UNCHANGED]
 
 
 class AdapterError(Exception):
@@ -222,7 +254,22 @@ def _missing(owner: object, *names: str) -> list[str]:
 
 
 def _probe_read(hass: HomeAssistant) -> list[str]:
-    return _missing(automation, *_REFERENCE_HELPERS)
+    missing = _missing(automation, *_REFERENCE_HELPERS)
+    if missing or AUTOMATION_DOMAIN not in hass.config.components:
+        return missing
+    component = hass.data.get(_AUTOMATIONS)
+    entities = getattr(component, "entities", None)
+    if not callable(getattr(component, "get_entity", None)) or entities is None:
+        return ["the automation component"]
+    # An automation built from a blueprint carries the block it was built from. Without
+    # it no routine reads as owned, which would look like every routine detached.
+    if any(
+        automation.blueprint_in_automation(hass, entity.entity_id) is not None
+        and not any(hasattr(entity, name) for name in _BLUEPRINT_INPUTS)
+        for entity in entities
+    ):
+        return ["the blueprint inputs of an automation"]
+    return []
 
 
 def _probe_write(hass: HomeAssistant) -> list[str]:
@@ -243,12 +290,24 @@ def _probe_helpers(hass: HomeAssistant) -> list[str]:
     return [command for command in _HELPER_COMMANDS if command not in handlers]
 
 
+def _restore_reader(hass: HomeAssistant) -> Callable[[str], Any] | None:
+    """Return the restore cache's lookup by entity id, None when this core has neither.
+
+    Core 2026.11 indexes the cache by entity registry id and offers
+    `async_get_stored_state`; earlier cores hold one `last_states` dict (decision L86).
+    """
+    data = restore_state.async_get(hass)
+    if callable(reader := getattr(data, _RESTORE_READER, None)):
+        return cast("Callable[[str], Any]", reader)
+    if isinstance(last_states := getattr(data, _RESTORE_STATES, None), dict):
+        return last_states.get
+    return None
+
+
 def _probe_restore(hass: HomeAssistant) -> list[str]:
     missing = _missing(restore_state, "async_get")
-    if not missing and not isinstance(
-        getattr(restore_state.async_get(hass), "last_states", None), dict
-    ):
-        missing.append("last_states")
+    if not missing and _restore_reader(hass) is None:
+        missing.append(f"{_RESTORE_READER} or {_RESTORE_STATES}")
     return missing
 
 
@@ -295,7 +354,7 @@ def automation_config(hass: HomeAssistant, entity_id: str) -> Mapping[str, Any] 
     None for an automation entity without one: a restored, unavailable registry entry, or
     a YAML automation ignored for a duplicate id (TECH_SPEC 4.2).
     """
-    component = hass.data.get(DATA_COMPONENT)
+    component = hass.data.get(_AUTOMATIONS)
     if component is None:
         return None
     entity = component.get_entity(entity_id)
@@ -308,14 +367,18 @@ def automation_blueprint(hass: HomeAssistant, entity_id: str) -> Mapping[str, An
 
     Core keeps the rendered config, inputs substituted and `use_blueprint` dropped, as the
     entity's `raw_config` (`automation/config.py`), so neither M2 nor the inputs are in
-    it. The block is the entity's blueprint inputs; when that attribute moves, the public
-    `blueprint_in_automation` helper still names the path, and the inputs read as absent.
+    it. The block is the entity's blueprint inputs, an attribute core renamed in 2026.12
+    (`_BLUEPRINT_INPUTS`, decision L86). When it moves again the read capability fails
+    (`_probe_read`); the public `blueprint_in_automation` helper still names the path
+    here, and the inputs read as absent.
     """
     path = automation.blueprint_in_automation(hass, entity_id)
     if path is None:
         return None
-    entity = hass.data[DATA_COMPONENT].get_entity(entity_id)
-    inputs = getattr(entity, "_blueprint_inputs", None)
+    entity = hass.data[_AUTOMATIONS].get_entity(entity_id)
+    inputs = next(
+        (getattr(entity, name) for name in _BLUEPRINT_INPUTS if hasattr(entity, name)), None
+    )
     block = inputs.get(CONF_USE_BLUEPRINT) if isinstance(inputs, Mapping) else None
     if isinstance(block, Mapping) and block.get(CONF_PATH) == path:
         return block
@@ -856,8 +919,8 @@ async def async_create_helper(  # noqa: PLR0913  # the contract's positionals pl
         return async_update_registry_entity(
             hass,
             created,
-            new_entity_id=UNDEFINED if entity_id is None else entity_id,
-            labels=UNDEFINED if labels is None else labels,
+            new_entity_id=UNCHANGED if entity_id is None else entity_id,
+            labels=UNCHANGED if labels is None else labels,
         )
     except ValueError:
         await _async_command(
@@ -928,29 +991,32 @@ def async_update_registry_entity(  # noqa: PLR0913  # one keyword per registry f
     hass: HomeAssistant,
     entity_id: str,
     *,
-    new_entity_id: str | UndefinedType = UNDEFINED,
-    labels: Collection[str] | UndefinedType = UNDEFINED,
-    device_id: str | UndefinedType | None = UNDEFINED,
-    area_id: str | UndefinedType | None = UNDEFINED,
-    icon: str | UndefinedType | None = UNDEFINED,
-    categories: Mapping[str, str] | UndefinedType = UNDEFINED,
+    new_entity_id: str | Unchanged = UNCHANGED,
+    labels: Collection[str] | Unchanged = UNCHANGED,
+    device_id: str | Unchanged | None = UNCHANGED,
+    area_id: str | Unchanged | None = UNCHANGED,
+    icon: str | Unchanged | None = UNCHANGED,
+    categories: Mapping[str, str] | Unchanged = UNCHANGED,
 ) -> str:
     """Set registry fields of an entity and return its entity id afterwards.
 
-    Each field left out stays as it is; `labels` and `categories` replace the whole set.
+    Each field left out, or given as `UNCHANGED`, stays as it is and is not handed to the
+    registry at all; `labels` and `categories` replace the whole set.
     The registry's own errors propagate: `KeyError` for an unknown entity, `ValueError`
     for an entity id already taken. A `device_id` only lasts on an entity that belongs to
     a config entry; core 2026.10 drops it from any other (a helper, an automation) the
     next time the entity is added.
     """
+    fields: dict[str, Any] = {
+        "new_entity_id": new_entity_id,
+        "labels": labels if labels is UNCHANGED else set(labels),
+        "device_id": device_id,
+        "area_id": area_id,
+        "icon": icon,
+        "categories": categories if categories is UNCHANGED else dict(categories),
+    }
     entry = er.async_get(hass).async_update_entity(
-        entity_id,
-        new_entity_id=new_entity_id,
-        labels=UNDEFINED if isinstance(labels, UndefinedType) else set(labels),
-        device_id=device_id,
-        area_id=area_id,
-        icon=icon,
-        categories=UNDEFINED if isinstance(categories, UndefinedType) else dict(categories),
+        entity_id, **{name: value for name, value in fields.items() if value is not UNCHANGED}
     )
     return entry.entity_id
 
@@ -999,14 +1065,15 @@ def missed_timer_finishes(hass: HomeAssistant, timer_entity_ids: Iterable[str]) 
     before any trigger was armed (Stage 0 V10, decision L20); one paused, idle or with
     time left is not reported. Call it once, during startup.
     """
-    last_states = restore_state.async_get(hass).last_states
+    if (stored_state := _restore_reader(hass)) is None:
+        return []
     now = dt_util.utcnow()
     missed: list[str] = []
     for entity_id in timer_entity_ids:
-        stored = last_states.get(entity_id)
-        if stored is None or stored.state.state != STATUS_ACTIVE:
+        stored = stored_state(entity_id)
+        if stored is None or stored.state.state != _TIMER_ACTIVE:
             continue
-        finishes_at = dt_util.parse_datetime(str(stored.state.attributes.get(ATTR_FINISHES_AT)))
+        finishes_at = dt_util.parse_datetime(str(stored.state.attributes.get(_TIMER_FINISHES_AT)))
         if finishes_at is not None and dt_util.as_utc(finishes_at) <= now:
             missed.append(entity_id)
     return missed

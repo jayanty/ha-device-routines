@@ -152,7 +152,7 @@ configuration or diagnostic entity. Entities without a device cannot have a rout
 
 ## Install
 
-Requires Home Assistant 2026.10.2 or newer.
+Requires Home Assistant 2026.11.0 or newer.
 
 ### Through HACS
 

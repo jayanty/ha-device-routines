@@ -21,6 +21,7 @@ from typing import Any
 from homeassistant.components.automation.config import async_validate_config_item
 from homeassistant.components.datetime import DateTimeEntity
 from homeassistant.core import HomeAssistant, State
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import condition
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.template import Template
@@ -28,7 +29,7 @@ from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 import probatio as vol
 import pytest
-from pytest_homeassistant_custom_component.common import (
+from pytest_homeassistant.common import (
     MockEntityPlatform,
     async_fire_time_changed,
     async_mock_service,
@@ -49,7 +50,7 @@ def automation_with(trigger: dict[str, Any]) -> dict[str, Any]:
 
 
 async def test_the_time_trigger_refuses_a_datetime_entity(hass: HomeAssistant) -> None:
-    with pytest.raises(vol.Invalid, match="input_datetime"):
+    with pytest.raises((vol.Invalid, HomeAssistantError), match="input_datetime"):
         await async_validate_config_item(
             hass, "stage0_trigger", automation_with({"trigger": "time", "at": PAUSED})
         )
@@ -59,7 +60,7 @@ async def test_the_time_condition_refuses_a_datetime_entity(hass: HomeAssistant)
     config = automation_with({"trigger": "homeassistant", "event": "start"})
     config["conditions"] = [{"condition": "time", "after": PAUSED}]
 
-    with pytest.raises(vol.Invalid, match="Invalid time specified"):
+    with pytest.raises((vol.Invalid, HomeAssistantError), match="Invalid time specified"):
         await async_validate_config_item(hass, "stage0_condition", config)
 
 

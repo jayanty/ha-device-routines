@@ -10,7 +10,6 @@ from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 from homeassistant.components import automation as automation_component
-from homeassistant.components.automation import DATA_COMPONENT
 from homeassistant.core import CoreState, HomeAssistant, State
 from homeassistant.helpers import (
     area_registry as ar,
@@ -22,7 +21,7 @@ from homeassistant.helpers import (
 from homeassistant.helpers.sun import get_astral_event_date
 from homeassistant.setup import async_setup_component
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.device_routines import compiler, domains, ha_adapter, markers
 from custom_components.device_routines.const import DOMAIN, INTEGRATION_TITLE
@@ -1430,7 +1429,8 @@ async def test_the_provider_is_not_asked_before_the_start_or_after_the_stop(
     assert provider.asked == []
 
 
-def test_moments_from_state_attributes() -> None:
+def test_moments_from_state_attributes(hass: HomeAssistant) -> None:
+    """A naive moment is read in the instance's time zone, which `hass` sets."""
     aware = datetime(2026, 10, 19, 8, tzinfo=LA)
     assert _moment(aware) == aware
     assert _moment("2026-10-19T15:00:00+00:00") == aware
@@ -1464,13 +1464,31 @@ async def test_the_adapter_reads_the_blueprint_block_ownership_needs(
     assert by_entity["automation.fan_window"].blueprint is None
     assert markers.is_owned({**rendered, "use_blueprint": by_entity[ROUTINE_ENTITY].blueprint})
 
-    # When the entity's inputs attribute moves, the public helper still names the path.
-    entity = hass.data[DATA_COMPONENT].get_entity(ROUTINE_ENTITY)
+    # Core renamed the entity's inputs attribute in 2026.12 (decision L86): the adapter
+    # reads the block under either name.
+    entity = hass.data[ha_adapter._AUTOMATIONS].get_entity(ROUTINE_ENTITY)
+    held = next(name for name in ha_adapter._BLUEPRINT_INPUTS if hasattr(entity, name))
+    inputs = getattr(entity, held)
     monkeypatch.setattr(
         automation_component,
         "blueprint_in_automation",
         lambda _hass, entity_id: markers.BLUEPRINT_PATH if entity_id == ROUTINE_ENTITY else None,
     )
-    monkeypatch.setattr(entity, "_blueprint_inputs", None)
+    monkeypatch.delattr(entity, held)
+    for name in ha_adapter._BLUEPRINT_INPUTS:
+        monkeypatch.setattr(entity, name, inputs, raising=False)
+        assert ha_adapter.automation_blueprint(hass, ROUTINE_ENTITY) == owned["use_blueprint"]
+        assert ha_adapter.check(hass).ok
+        monkeypatch.delattr(entity, name)
+    # When the attribute moves again, the public helper still names the path, the inputs
+    # read as absent and the read capability fails, so no routine is taken for detached.
     assert ha_adapter.automation_blueprint(hass, ROUTINE_ENTITY) == {"path": markers.BLUEPRINT_PATH}
+    report = ha_adapter.check(hass)
+    assert report.failed == (ha_adapter.CAPABILITY_READ,)
+    assert report.details[ha_adapter.CAPABILITY_READ] == (
+        "missing: the blueprint inputs of an automation"
+    )
+    monkeypatch.setattr(entity, held, None, raising=False)
+    assert ha_adapter.automation_blueprint(hass, ROUTINE_ENTITY) == {"path": markers.BLUEPRINT_PATH}
+    assert ha_adapter.check(hass).ok
     assert ha_adapter.automation_blueprint(hass, "automation.fan_window") is None

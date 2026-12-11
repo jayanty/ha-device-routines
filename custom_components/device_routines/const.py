@@ -10,6 +10,13 @@ from homeassistant.const import Platform
 DOMAIN: Final = "device_routines"
 INTEGRATION_TITLE: Final = "Device Routines"
 
+# Where a person reads on, or reports, when an issue has no fix flow. In this module so
+# that `startup.py` can name them without importing anything else (decision L87).
+TROUBLESHOOTING_URL: Final = (
+    "https://github.com/jayanty/ha-device-routines/blob/main/docs/user-guide.md#troubleshooting"
+)
+ISSUES_URL: Final = "https://github.com/jayanty/ha-device-routines/issues"
+
 # The hub device that holds the house wide entities (PRD 4.4).
 HUB_IDENTIFIER: Final = "hub"
 HUB_MODEL: Final = "Hub"

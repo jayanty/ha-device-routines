@@ -1,9 +1,11 @@
-# The Home Assistant core this integration is validated against. The harness pins the
-# core itself, so these two lines always move together (TECH_SPEC Section 9).
-homeassistant==2026.10.2
-pytest-homeassistant-custom-component==0.13.373
+# The Home Assistant core this integration is validated against. The harness is released
+# with the core under the same version number, so these two lines always move together
+# (TECH_SPEC Section 9).
+homeassistant==2026.12.2
+pytest-homeassistant==2026.12.2
 
-# The harness brings pytest, pytest-asyncio and pytest-cov at the versions it needs.
+# The harness brings pytest and pytest-asyncio at the versions it needs; coverage is ours.
+pytest-cov==7.1.0
 hypothesis==6.169.0
 mypy==2.4.0
 ruff==0.17.0

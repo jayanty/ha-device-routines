@@ -18,7 +18,7 @@ from homeassistant.helpers import (
     label_registry as lr,
 )
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.device_routines import compiler, ha_adapter, maintenance, markers
 from custom_components.device_routines.const import DOMAIN
@@ -552,7 +552,7 @@ async def test_an_opted_out_routine_is_cleaned_up_after_the_period(
     """PRD 3.1, Device opted out: settings kept, then deleted after the period (D28)."""
     from datetime import timedelta  # noqa: PLC0415
 
-    from pytest_homeassistant_custom_component.common import (  # noqa: PLC0415
+    from pytest_homeassistant.common import (  # noqa: PLC0415
         async_fire_time_changed,
     )
 

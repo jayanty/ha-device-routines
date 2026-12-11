@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Final
 
 from homeassistant.components.frontend import async_remove_panel
-from homeassistant.components.http import StaticPathConfig  # type: ignore[attr-defined]
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.components.panel_custom import async_register_panel as register_custom_panel
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback

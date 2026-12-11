@@ -15,12 +15,17 @@ The options flow is a menu of three pages:
 
 The flows only show and pass on: eligibility, suggestions and opting in and out are the
 manager's (PRD P16), the setting rules are `settings.py`'s.
+
+Home Assistant imports this module before it sets the entry up, and an import that fails
+here leaves the entry with "Import error" and nothing else. So this module imports
+`const` and the pure `settings` only; the manager is named for the type checker and
+imported where it is used, behind the check of `startup.py` (decision L87).
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from homeassistant.config_entries import (
     ConfigEntry,
@@ -49,8 +54,10 @@ from homeassistant.helpers.selector import (
 import probatio as vol
 
 from .const import DOMAIN, INTEGRATION_TITLE
-from .manager import SOURCE_FLOW, DeviceChoice, RoutineManager
 from .settings import BOOLEANS, ENUMS, RANGES, GlobalSettings, from_options, validate
+
+if TYPE_CHECKING:
+    from .manager import DeviceChoice, RoutineManager
 
 STEP_SETTINGS: Final = "settings"
 STEP_DEVICES: Final = "devices"
@@ -283,6 +290,8 @@ async def _async_opt(
     manager: RoutineManager, *, opt_in: Iterable[str], opt_out: Iterable[str]
 ) -> tuple[dict[str, str], dict[str, str]]:
     """Opt devices in and out through the manager; return the form's errors if one fails."""
+    from .manager import SOURCE_FLOW  # noqa: PLC0415  # a manager exists, so this imports
+
     try:
         for device_id in opt_in:
             await manager.async_opt_in(device_id, SOURCE_FLOW)

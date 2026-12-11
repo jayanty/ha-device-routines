@@ -17,7 +17,7 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.device_routines import ha_adapter, maintenance, markers, websocket_api
 from custom_components.device_routines.manager import (

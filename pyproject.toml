@@ -114,7 +114,7 @@ warn_return_any = false
 
 [[tool.mypy.overrides]]
 # The harness ships without a py.typed marker.
-module = ["pytest_homeassistant_custom_component.*"]
+module = ["pytest_homeassistant.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
@@ -130,7 +130,10 @@ implicit_reexport = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
-addopts = "-q --strict-markers"
+asyncio_default_fixture_loop_scope = "function"
+# The harness asks for `-p no:respx`: Home Assistant installs its httpx alias when it is
+# imported, which must happen before the respx plugin imports httpx.
+addopts = "-q --strict-markers -p no:respx"
 markers = [
     "live: talks to a real Home Assistant instance through local/live.env. Never runs in CI.",
 ]

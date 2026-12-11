@@ -5,11 +5,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from homeassistant.components import shell_command
 from homeassistant.components.automation.config import async_validate_config_item
 from homeassistant.components.input_boolean import CONFIG_SCHEMA as INPUT_BOOLEAN_SCHEMA
 from homeassistant.components.input_datetime import CONFIG_SCHEMA as INPUT_DATETIME_SCHEMA
 from homeassistant.components.input_text import CONFIG_SCHEMA as INPUT_TEXT_SCHEMA
-from homeassistant.components.shell_command import CONFIG_SCHEMA as SHELL_COMMAND_SCHEMA
 from homeassistant.core import HomeAssistant
 import pytest
 import yaml
@@ -73,7 +73,9 @@ def test_the_three_shell_commands_and_the_sensor_exist() -> None:
 def test_the_helper_sections_validate() -> None:
     loaded = package()
 
-    SHELL_COMMAND_SCHEMA({"shell_command": loaded["shell_command"]})
+    # The component keeps its schema importable without exporting it.
+    schema = shell_command.CONFIG_SCHEMA  # type: ignore[attr-defined]
+    schema({"shell_command": loaded["shell_command"]})
     INPUT_BOOLEAN_SCHEMA({"input_boolean": loaded["input_boolean"]})
     INPUT_DATETIME_SCHEMA({"input_datetime": loaded["input_datetime"]})
     INPUT_TEXT_SCHEMA({"input_text": loaded["input_text"]})

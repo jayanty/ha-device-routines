@@ -31,7 +31,7 @@ from homeassistant.helpers import (
     trigger,
 )
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
+from pytest_homeassistant.common import MockConfigEntry, async_mock_service
 
 from custom_components.device_routines import compiler
 from custom_components.device_routines.condition import async_get_conditions

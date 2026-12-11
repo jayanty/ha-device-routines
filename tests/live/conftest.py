@@ -45,12 +45,6 @@ _REAL_CONNECT: Final = socket.socket.connect
 
 
 @pytest.fixture(autouse=True)
-def auto_enable_custom_integrations() -> None:
-    """Override the package fixture: the live suite talks to a real instance only."""
-    return
-
-
-@pytest.fixture(autouse=True)
 def live_network(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
     """Give a test marked `live` the real network until it ends (live finding F5).
 

@@ -289,6 +289,51 @@ def test_only_the_adapter_reaches_internals() -> None:
     assert offenders == []
 
 
+# What Home Assistant imports before the integration's own import check runs: the package
+# and, ahead of the entry's setup, the config flow. An import that fails in one of them is
+# reported in the log only, so at module level each imports nothing of the integration
+# but these and the pure modules (decision L87). `TYPE_CHECKING` blocks are not run.
+DOORWAY_MODULES = ("__init__.py", "startup.py", "config_flow.py")
+DOORWAY_MAY_IMPORT = frozenset({"const", "startup"} | {Path(name).stem for name in PURE_MODULES})
+
+
+def own_imports_at_module_level(path: Path) -> set[str]:
+    """Return the integration's modules a file imports when it is imported itself."""
+    names: set[str] = set()
+    for node in ast.parse(path.read_text(encoding="utf-8")).body:
+        if isinstance(node, ast.ImportFrom) and node.level == 1:
+            if node.module:
+                names.add(node.module.split(".")[0])
+            else:
+                names.update(alias.name for alias in node.names)
+    return names
+
+
+@pytest.mark.parametrize("relative", DOORWAY_MODULES)
+def test_what_loads_before_the_import_check_imports_only_what_cannot_break(relative: str) -> None:
+    imported = own_imports_at_module_level(COMPONENT / relative)
+
+    assert imported <= DOORWAY_MAY_IMPORT, f"{relative} imports {sorted(imported)}"
+
+
+def test_the_doorway_rule_reads_a_module_level_import_and_skips_a_guarded_one(
+    tmp_path: Path,
+) -> None:
+    module = tmp_path / "module.py"
+    module.write_text(
+        "from . import startup, manager\n"
+        "from .const import DOMAIN\n"
+        "from .frontend.panel import URL\n"
+        "if TYPE_CHECKING:\n"
+        "    from .runtime import Data\n"
+        "def later():\n"
+        "    from . import ha_adapter\n",
+        encoding="utf-8",
+    )
+
+    assert own_imports_at_module_level(module) == {"startup", "manager", "const", "frontend"}
+
+
 # --------------------------------------------------------------------------------------
 # Style
 # --------------------------------------------------------------------------------------
@@ -326,6 +371,66 @@ def test_ci_job_names_are_the_required_checks_plus_the_promotion() -> None:
     assert names == REQUIRED_CHECKS | {"promote"}
     assert set(jobs["promote"]["needs"]) == set(jobs) - {"promote"}
     assert "refs/heads/dev" in jobs["promote"]["if"]
+
+
+def pinned(package: str) -> str:
+    """Return the version `requirements_test.txt` pins a package to."""
+    for line in (REPO_ROOT / "requirements_test.txt").read_text(encoding="utf-8").splitlines():
+        name, _, version = line.partition("==")
+        if name == package:
+            return version
+    raise AssertionError(f"{package} is not pinned")
+
+
+def release_month(version: str) -> int:
+    year, month = version.split(".")[:2]
+    return int(year) * 12 + int(month)
+
+
+def test_the_tests_run_on_the_minimum_the_pinned_and_the_latest_core() -> None:
+    """Decision L86: two cores block, and only the latest may fail without failing the run."""
+    job = yaml.safe_load((REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text())["jobs"][
+        "test"
+    ]
+    installs = {step["if"]: step["run"] for step in job["steps"] if "if" in step}
+
+    assert job["strategy"]["matrix"]["core"] == ["minimum", "pinned", "latest"]
+    assert job["continue-on-error"] == "${{ matrix.core == 'latest' }}"
+    minimum = installs["matrix.core == 'minimum'"]
+    assert 'json.load(open("hacs.json"))["homeassistant"]' in minimum
+    assert 'pip install "homeassistant==$minimum" "pytest-homeassistant==$minimum"' in minimum
+    latest = installs["matrix.core == 'latest'"]
+    assert latest == "pip install --upgrade pytest-homeassistant homeassistant"
+
+
+def test_the_minimum_core_is_at_most_one_release_behind_the_pinned_one() -> None:
+    """PRD D14; the harness is released with the core, so the two pins are one version."""
+    minimum = load_json(REPO_ROOT / "hacs.json")["homeassistant"]
+    core = pinned("homeassistant")
+
+    assert pinned("pytest-homeassistant") == core
+    assert release_month(core) - release_month(minimum) in (0, 1)
+    for document in ("README.md", "docs/user-guide.md"):
+        text = (REPO_ROOT / document).read_text(encoding="utf-8")
+        assert f"Home Assistant {minimum} or newer" in text, document
+
+
+def test_the_core_canary_runs_daily_and_cannot_pass_quietly() -> None:
+    """Decision L86: the newest core, pre releases included, and a failure fails the run."""
+    path = REPO_ROOT / ".github" / "workflows" / "core-canary.yml"
+    workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+    job = workflow["jobs"]["canary"]
+    commands = [step.get("run", "") for step in job["steps"]]
+
+    # YAML reads the key `on` as the boolean True.
+    assert workflow[True]["schedule"] == [{"cron": "17 6 * * *"}]
+    assert "workflow_dispatch" in workflow[True]
+    assert "continue-on-error" not in path.read_text(encoding="utf-8")
+    assert "pip install --upgrade --pre pytest-homeassistant homeassistant" in commands
+    newest = next(command for command in commands if "pypi.org/pypi/homeassistant/json" in command)
+    assert "if installed < newest:" in newest
+    assert "raise SystemExit" in newest
+    assert commands.index(newest) < commands.index('pytest -m "not live"') == len(commands) - 1
 
 
 def test_ci_requires_the_frontend_check() -> None:

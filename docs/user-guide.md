@@ -46,7 +46,7 @@ conversion offers and the console.
 
 ## Installing
 
-Device Routines needs Home Assistant 2026.10.2 or newer. It is distributed through
+Device Routines needs Home Assistant 2026.11.0 or newer. It is distributed through
 [HACS](https://hacs.xyz/) as a custom repository until it reaches the HACS default list,
 and every release can also be installed by hand.
 
@@ -91,6 +91,11 @@ new blueprint when it changed. When its inputs changed too (as in 1.0.0, which a
 times, and in 1.0.1), that start also rewrites every routine's automation to the new
 inputs with the same behavior and keeps the previous inputs in its store. After an update, reload the
 browser page to load the new [console](#console).
+
+A new Home Assistant release can change something the installed Device Routines version
+relies on. Update Device Routines when you update Home Assistant; if it does not start
+after an update, [If Device Routines does not start](#if-device-routines-does-not-start)
+says what you will see and what to do. Your routines keep running either way.
 
 Pre releases are named like `v1.0.0-beta.1`. To try one, let HACS show pre releases when
 you download Device Routines; to go back, download the latest full release.
@@ -904,6 +909,34 @@ it instead: routines keep running (see [When the integration is off](#when-the-i
 
 ## Troubleshooting
 
+### If Device Routines does not start
+
+Most often this follows a Home Assistant update: a new Home Assistant version changed
+something the installed Device Routines version relied on. From version 1.0.2 Device
+Routines says so in two places:
+
+- **Settings, Repairs** shows **Device Routines could not start**: the installed
+  version, the Home Assistant version, the reason in one line, and the file and line of
+  Device Routines it came from.
+- **Settings, Devices and services, Device Routines** shows **Failed to set up** with
+  the same reason.
+
+What still works: Home Assistant runs every routine as an automation, so the routines
+you have keep running on time. What is missing until Device Routines starts: the controls
+on the device pages, the Schedule sensors, the console and the Device Routines actions.
+
+What to do:
+
+1. Update Device Routines (through HACS, or with the zip of the latest release), then
+   restart Home Assistant. The issue clears by itself once Device Routines starts.
+2. If the latest version is installed already, report it at the
+   [issue tracker](https://github.com/jayanty/ha-device-routines/issues) with the reason
+   and the line from the Repairs issue. The Home Assistant log (Settings, System, Logs)
+   holds the full error under `custom_components.device_routines.startup`.
+
+Versions up to 1.0.1 show none of this: the integration reads **Not loaded** or
+**Failed to set up**, and the reason is in the Home Assistant log only.
+
 ### Health
 
 The hub's **Health** sensor (a diagnostic entity of the Device Routines device) reads:
@@ -913,6 +946,9 @@ The hub's **Health** sensor (a diagnostic entity of the Device Routines device) 
 | `ok` | Every check passes. | Nothing. |
 | `degraded` | The blueprint file was edited by hand, or a routine's automation does not load. | Look in Repairs: each case has an issue with a fix. |
 | `error` | This Home Assistant version lacks something routine editing needs. Routines keep running; editing is off. | Update Device Routines; the state clears by itself. |
+
+A Health sensor that is unavailable means Device Routines did not start at all: see
+[If Device Routines does not start](#if-device-routines-does-not-start).
 
 Its attributes: `version`; `commit`, `branch` and `deployed_at` (development installs
 only); `channel` (`hacs`, `dev` or `unknown`); `ha_version`; `blueprint_schema`;
@@ -935,7 +971,8 @@ issue stays open.
 
 | Issue | When | Fix |
 | --- | --- | --- |
-| Device Routines cannot read automations on this Home Assistant version | A capability the integration needs is missing on this core. The issue names it and links here. | Nothing to do now: routines keep running and editing is off. Update Device Routines; the issue clears when a compatible version loads. |
+| Device Routines could not start | The integration does not load on this Home Assistant version, or its setup failed. The issue names both versions, the reason and the line, and links here. | Not fixable from the issue: update Device Routines and restart, or report the reason (see [If Device Routines does not start](#if-device-routines-does-not-start)). Routines keep running. The issue clears once Device Routines starts. |
+| Device Routines cannot read automations on this Home Assistant version | A capability the integration needs is missing on this core. The issue names it, says what is missing and links here. | Nothing to do now: routines keep running and editing is off. Update Device Routines; the issue clears when a compatible version loads. |
 | The Device Routines blueprint was changed | The installed blueprint differs from the shipped one and from the last one installed. | Reinstall the shipped blueprint; the automations that use it reload. Your changes to the file are lost. |
 | The routine of a device cannot run as edited | The automation form or file was saved with inputs a routine cannot use, or with a refused action. The routine was turned off. | Restore the last valid settings, which turns the routine back on. Correcting the form clears the issue too. |
 | The routine of a device is now a normal automation | Someone took control of the routine's automation. | Create a new routine for the device with the settings it had. The old automation is never touched: turn it off or delete it yourself. |
@@ -958,6 +995,16 @@ diagnostics; the Device Routines hub device offers the same. Attach the file to 
 report. It holds counts, settings, the adapter report, the Health report and one shape
 per routine. Entity ids, device ids, device and area names, aliases and anything that
 looks like a token or an address are redacted.
+
+### Known issues in version 1.0.1
+
+Version 1.0.2 fixes it.
+
+- **Does not start on Home Assistant 2026.11 or newer.** After the update the
+  integration reads **Not loaded**, and the log says `cannot import name
+  'ATTR_FINISHES_AT' from 'homeassistant.components.timer'`. The routines keep running;
+  the device page controls, the Schedule sensors and the console are missing. Update
+  Device Routines to 1.0.2 or newer and restart Home Assistant.
 
 ### Known issues in version 1.0.0
 

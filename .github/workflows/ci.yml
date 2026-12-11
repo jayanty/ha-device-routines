@@ -45,12 +45,14 @@ jobs:
   test:
     name: test (${{ matrix.core }})
     runs-on: ubuntu-latest
-    # The latest core leg is informative until it passes (TECH_SPEC 9); it never blocks.
+    # Three cores (decision L86): the minimum hacs.json names, the pinned one the work is
+    # validated on, and the latest release. The first two block; the latest leg is
+    # informative here (TECH_SPEC 9) and core-canary.yml is the one that fails loudly.
     continue-on-error: ${{ matrix.core == 'latest' }}
     strategy:
       fail-fast: false
       matrix:
-        core: [pinned, latest]
+        core: [minimum, pinned, latest]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -58,9 +60,19 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
       - run: pip install -r requirements_test.txt
+      - name: Install the minimum core of hacs.json under the pin
+        if: matrix.core == 'minimum'
+        run: |
+          set -euo pipefail
+          minimum=$(python -c 'import json; print(json.load(open("hacs.json"))["homeassistant"])')
+          pip install "homeassistant==$minimum" "pytest-homeassistant==$minimum"
       - name: Install the latest core over the pin
         if: matrix.core == 'latest'
-        run: pip install --upgrade pytest-homeassistant-custom-component homeassistant
+        run: pip install --upgrade pytest-homeassistant homeassistant
+      - name: Say which core is under test
+        run: |
+          python -c 'from importlib.metadata import version; print("Home Assistant", version("homeassistant"))' \
+            | tee -a "$GITHUB_STEP_SUMMARY"
       - run: pytest -m "not live" --cov --cov-report=term-missing
 
   hassfest:

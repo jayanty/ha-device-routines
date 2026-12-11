@@ -123,7 +123,7 @@ from homeassistant.util.async_ import get_scheduled_timer_handles
 from homeassistant.util.json import json_loads
 from homeassistant.util.yaml import dump, load_yaml
 import pytest
-from pytest_homeassistant_custom_component.common import (
+from pytest_homeassistant.common import (
     MockConfigEntry,
     MockModule,
     MockPlatform,
@@ -286,12 +286,13 @@ async def async_setup_sandbox(hass: HomeAssistant, present: set[str]) -> dict[st
     }
     platforms = [Platform.LIGHT, Platform.SWITCH]
 
-    async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    # The sandbox stands in for a core integration, whose entry methods return nothing
+    # (core 2026.12 takes a boolean from one as an error, and only from one).
+    async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
         await hass.config_entries.async_forward_entry_setups(entry, platforms)
-        return True
 
-    async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-        return await hass.config_entries.async_unload_platforms(entry, platforms)
+    async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+        assert await hass.config_entries.async_unload_platforms(entry, platforms)
 
     def platform_setup(platform: Platform) -> Any:
         async def async_setup_platform_entry(

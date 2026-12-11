@@ -27,7 +27,7 @@ from homeassistant.helpers import (
 )
 from homeassistant.setup import async_setup_component
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
+from pytest_homeassistant.common import MockConfigEntry, async_mock_service
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "stage0"
 SWITCH = "switch.living_room_fan"
