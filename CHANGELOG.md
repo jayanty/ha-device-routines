@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-10
+
 Home Assistant 2026.11 and 2026.12. Requires Home Assistant 2026.11.0 or newer.
 
 ### Fixed
