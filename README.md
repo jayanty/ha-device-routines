@@ -22,12 +22,13 @@ anyone turns it on, start the robot vacuum at 9:45 AM on weekdays, turn the pati
 at sunset. And it answers, on every device page, what will happen to that device next,
 whichever automation does it.
 
-> **Status: 1.0.2.** Everything below is built and proven in a real Home Assistant test
+> **Status: 1.0.3.** Everything below is built and proven in a real Home Assistant test
 > harness, and its pre release `v1.0.0-beta.2` ran on a real home before `v1.0.0`.
 > Version 0.1.0 brought the Schedule sensor, 0.3.0 the routines (first as the pre release
 > `v0.3.0-beta.1`), 1.0.0 added sun times, Only when, conversion offers and the console,
-> 1.0.1 fixed an unknown entity warning with Spook, and 1.0.2 runs on Home Assistant
-> 2026.11 and 2026.12 and says on screen why when it cannot start. See [Status](#status).
+> 1.0.1 fixed an unknown entity warning with Spook, 1.0.2 runs on Home Assistant
+> 2026.11 and 2026.12 and says on screen why when it cannot start, and 1.0.3 fixes an
+> unknown states warning with Spook. See [Status](#status).
 
 ## What it does
 
@@ -272,6 +273,7 @@ whole minutes and durations are minutes, up to 1440.
 | 1.0.0 | Sun times, Only when, conversion offers, the console | `v1.0.0-beta.1` and `v1.0.0-beta.2`, then `v1.0.0` |
 | 1.0.1 | A routine without a countdown no longer names a timer that does not exist (Spook warned about it) | `v1.0.1` |
 | 1.0.2 | Home Assistant 2026.11 and 2026.12; a start that fails says why in Repairs and on the integration's entry | `v1.0.2` |
+| 1.0.3 | The check that keeps a routine from unlocking a lock or disarming an alarm panel names no state of another kind of device (Spook warned about it) | `v1.0.3` |
 
 Each beta follows its test harness record; each full release follows a run on a real
 home. After 1.0.0 the plan is listing in the HACS default list; the icon and logo

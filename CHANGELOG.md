@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-10
+
+A Repairs warning with Spook. Requires Home Assistant 2026.11.0 or newer.
+
 ### Fixed
 
 - With Spook 5.12.0 or newer, every routine showed a Repairs warning that its automation

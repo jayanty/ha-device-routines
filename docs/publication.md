@@ -129,7 +129,7 @@ Before opening, check (step owner):
 - [ ] The `hacs` and `hassfest` jobs passed on `main` with nothing ignored, and their runs
       are linked in the body.
 - [ ] A full release (not a pre release) with `device_routines.zip` was published after
-      those runs: the latest full release (`v1.0.2` since 2026-12-10).
+      those runs: the latest full release (`v1.0.3` since 2026-12-10).
 - [ ] `jayanty/ha-device-routines` is not in the list yet.
 - [ ] The owner opens it from the owner's own account: HACS asks that the submitter owns
       or maintains the repository.
@@ -180,7 +180,7 @@ the integration. An admin console lists every routine in the house.
 
 ## Links
 
-Link to current release: https://github.com/jayanty/ha-device-routines/releases/tag/v1.0.2
+Link to current release: https://github.com/jayanty/ha-device-routines/releases/tag/v1.0.3
 Link to successful HACS action (without the `ignore` key): <link to the hacs job run>
 Link to successful hassfest action (if integration): <link to the hassfest job run>
 ```
