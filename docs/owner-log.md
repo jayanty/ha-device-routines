@@ -6,6 +6,12 @@ marked blocking may hold a release, and none is now (O12, which held `v1.0.0`, i
 grouped into the two owner sessions of plan Section 8.1 so they can be done in one sitting
 each. Answer any item in chat by its id; a session then updates its status here.
 
+## Ongoing operations (plan Section 7)
+
+| Id | Item | Why the owner | Default meanwhile | Needed by | Status |
+| --- | --- | --- | --- | --- | --- |
+| O23 | Restart Home Assistant to load `v1.0.2` (`1ceb668`), on disk since 2026-12-11 05:24:22Z. The instance runs core 2026.12.2 since the owner's update of 2026-12-10, on which the loaded `v1.0.1` does not start (live finding F9, L86), so until the restart nothing of Device Routines is loaded: no device page controls, no Schedule sensors, no console. The routines themselves keep running. Until the restart do not open Device Routines diagnostics, Repairs or options (plan 0.1.6). This start changes no blueprint and rewrites no routine. Then tell a session, or start one with the plan Section 8.3 prompt: it reads Health (commit `1ceb668`, version 1.0.2, core 2026.12.2), the entry and Repairs, and runs `pytest -m live` | Rule 1: restarts are the owner's | The routines run as automations; the controls, the sensors and the console wait for the restart | none | open |
+
 ## Owner session 1 (at restart R1, after Build A's exit)
 
 | Id | Item | Why the owner | Default meanwhile | Needed by | Status |
@@ -42,6 +48,7 @@ each. Answer any item in chat by its id; a session then updates its status here.
 | O9 | Decide whether to turn `input_boolean.device_routines_auto_restart` on (the 03:00 to 04:00 window, PRD D30), which would make R1 and R2 unattended | PRD D30 leaves the switch to the owner | Off; restarts are asked for in this log and the Status line | none | open |
 | O14 | Veto right on the G5 decision of plan task A4.3 (decision L55): the corpus now parses 51 of 56 items (91.1 percent) with zero wrong lines after four zero guessing grammar additions, so the G5 measure stands unamended; the veto stays open on the additions themselves | PRD G5 is the owner's goal | L55 stands unless vetoed | none | open (measure met, nothing to veto unless an addition reads wrong) |
 | O18 | Decide whether a conversion offer should also cover a window that turns the plug on or off as scheduled when Home Assistant starts and when the device comes back (the sandbox device's hand written automation has that shape). Such an automation is a partial match under L61 and is never offered; a routine does the same with Catch up after restart on and Respect manual changes off, so the offer could carry those two settings (decision L75) | PRD FR-M1 says partial matches are never offered; widening what counts as exact is the owner's call | Not offered (L61 stands); live validation B proves S9 on a staged exact match instead | none | done 2026-10-18: the owner kept the default. Such a window is not offered: L61 stands, the golden corpus keeps the shape as not offered, and S9 runs on the staged exact match (L75) |
+| O24 | Know the daily core canary (`.github/workflows/core-canary.yml`, L86): it runs the suite on `main` against the newest Home Assistant, pre releases included, and fails when that core breaks the integration or cannot be installed. GitHub notifies the account that last changed the workflow's schedule, by mail when Actions notifications are on (GitHub Settings, Notifications, Actions). When such a mail comes, start a session with it, and update Home Assistant only after a Device Routines release that passes on that core is deployed. GitHub turns a scheduled workflow off after 60 days without repository activity and says so first; turn it back on under Actions. Optionally add `test (minimum)` to the required checks on `main` | The owner's mail, repository settings and instance | The canary runs from `main` since `v1.0.2`; `test (minimum)` blocks `promote` and is not a required check on `main` | none | open |
 
 ## Closed
 

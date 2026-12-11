@@ -117,6 +117,27 @@ in chat (O20).
 | F7 re check (L79) | Read before (`routines/get`: `active`, `On at 5:00 PM`; a Clean up now dry run touching nothing); `devices/opt` `out`; the dry run again; `maintenance` `clean_up_now`; `devices/opt` `in`; `routines/set` 17:00 to 09:00; reads of the view, the states, the config, the logbook and Health after each step | opt out: the routine `off` (22:30:57Z), settings kept, the plug untouched; the dry run: `would_change` the sandbox device only; Clean up now: the routine's automation and its own entities gone, `routines/list` empty, Health `ok` with `owned_count: 0`; opt in: no routine yet; the set: the routine written under the same automation id and entity id and `on` at 22:31:19Z, `active`, enabled, `On at 5:00 PM`, next action on at 17:00, its config equal to the one the first start wrote (same config hash), the Manual override and Paused until made again; Health `ok`, `owned_count: 1`, `loaded_count: 1`. On `v1.0.0-beta.2` the same steps left the routine off (F7) | Pass | 2026-10-23 | Jayant (in chat: reads and writes on the sandbox plug, O20) |
 | F8 cleared live (L83) | `repairs/list_issues` at 22:31:42Z (Spook not yet inspected: none of its issues active) and again a few minutes later | once Spook had inspected again (its unrelated warnings back: the unused labels, the unused Zone Notification blueprint, a template's unknown entities), no `automation_unknown_entity_references` warning on the sandbox routine | Pass | 2026-10-23 | n/a (read only) |
 
+### v1.0.2: live finding F9 in the harness (decisions L86 and L87)
+
+| Step | Method | Evidence | Result | Date | Approved by |
+| --- | --- | --- | --- | --- | --- |
+| F9 found | MCP reads of the system log, the entry and Health on the instance, on core 2026.12.2 since the owner's update | `ImportError: cannot import name 'ATTR_FINISHES_AT' from 'homeassistant.components.timer'` at `ha_adapter.py` line 52; the entry `not_loaded`; Health `unavailable`; both routine automations `on` and run within the half hour before | Fail: the finding | 2026-12-10 | n/a (read only) |
+| F9 reproduced, first | Harness: the suite of `v1.0.1` on core 2026.12.2 with `pytest-homeassistant` 2026.12.2 | collection stops at the same `ImportError`; the timer component exports neither name on 2026.11.0, 2026.11.3 or 2026.12.2 | Fail, as expected | 2026-12-10 | n/a |
+| F9 fixed (L86) | Harness: `tests/integration/test_adapter.py`, `test_summary.py`, `test_platforms.py`, `test_repairs.py` | the adapter imports; the restore cache is read through `async_get_stored_state`, and through `last_states` on an older core's cache; the blueprint inputs are read under each of their three names, and a core with none fails `read_automations` with "the blueprint inputs of an automation"; the `adapter_incompatible` issue names what is missing | Pass | 2026-12-10 | n/a |
+| A start that fails says why (L87) | Harness: `tests/integration/test_startup.py`, `tests/test_repository.py` | the adapter failing as on the instance: the `setup_failed` issue with both versions, the error and `ha_adapter.py, line 52`, the entry `setup_error` with the same reason, one log entry with the traceback; every import of the adapter failing: the entry still carries the reason (it read "Import error" before the config flow stopped importing the manager); a setup that raises is reported and the next good start clears it; `ConfigEntryNotReady` keeps its meaning; the doorway import rule holds | Pass | 2026-12-10 | n/a |
+| The whole suite on three cores | `pytest -m "not live" --cov`, `ruff`, `mypy --strict`, the style and privacy checks | 2670 passed, 6 skipped on 2026.12.2 (coverage 99.87 percent), on 2026.11.0 (99.88 percent) and on 2026.11.3 | Pass | 2026-12-10 | n/a |
+
+### The v1.0.2 release and its deploy
+
+| Step | Method | Evidence | Result | Date | Approved by |
+| --- | --- | --- | --- | --- | --- |
+| Exit CI | GitHub Actions on `1ceb668` (`chore(release): 1.0.2`) | every job green; `test (minimum)` on core 2026.11.0, `test (pinned)` and `test (latest)` on 2026.12.2, each 2669 passed and 7 skipped; `dev-stable` moved; `main` fast forwarded `ddc73a4..1ceb668` | Pass | 2026-12-10 | n/a |
+| Release | `release.yml` on the tag `v1.0.2` | a full release, the repository's latest, with `device_routines.zip`, published 2026-12-11 05:24:00Z, its notes the `[1.0.2]` changelog section | Pass | 2026-12-10 | n/a |
+| Read before the deploy | `device_routines_deploy_status`, Health, the two package switches over MCP | on disk `ddc73a4` (`v1.0.1`) since 2026-10-23 21:25:42Z, not loaded on core 2026.12.2; Health `unavailable`; auto deploy and auto restart `off` | Pass | 2026-12-10 | L26 |
+| Hand deploy of `v1.0.2` | `shell_command.deploy_device_routines` with `ref: v1.0.2` | `ok: true`, `changed: true`, commit `1ceb668`, previous `ddc73a4`, 13 changed files (no blueprint), `restart_required: true`, `reload_automations: false`, no warnings | Pass | 2026-12-10 | L26 |
+| Read after the deploy | `device_routines_deploy_status`, Health, the two switches, the routine automations | on disk `1ceb668` (`v1.0.2`) since 2026-12-11 05:24:22Z with a backup of `ddc73a4`; Health `unavailable` still, since nothing loads before the restart; auto deploy and auto restart `off`; both routine automations `on` | Pass | 2026-12-10 | L26 |
+| Restart requested | Owner log O23 | the restart that loads `v1.0.2` waits for the owner | Pending | 2026-12-10 | Jayant |
+
 ## Live rows
 
 Filled after restart R2 (plan Section 6.3).
