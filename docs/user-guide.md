@@ -996,6 +996,16 @@ report. It holds counts, settings, the adapter report, the Health report and one
 per routine. Entity ids, device ids, device and area names, aliases and anything that
 looks like a token or an address are redacted.
 
+### Known issues in version 1.0.2
+
+Version 1.0.3 fixes it; its first start reinstalls the blueprint, with nothing to change.
+
+- **An unknown states warning with Spook.** With Spook 5.12.0 or newer, every routine
+  shows a Repairs warning that its automation checks states its device is never in, such
+  as `armed_away`, `locked` or `unlocking`. They come from the check that keeps a routine
+  from unlocking a lock or disarming an alarm panel; on any other device it never matches,
+  and the routine works as set. Until you update, you can ignore the warning in Repairs.
+
 ### Known issues in version 1.0.1
 
 Version 1.0.2 fixes it.

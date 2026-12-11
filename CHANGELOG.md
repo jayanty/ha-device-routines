@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- With Spook 5.12.0 or newer, every routine showed a Repairs warning that its automation
+  checks states its device is never in, such as `armed_away` or `unlocking`. They belong
+  to the safety check that keeps a routine from unlocking a lock or disarming an alarm
+  panel, which now reads the device in a way that names no state of another kind of
+  device. The check refuses exactly what it refused before. The routines worked as set
+  all along; the warnings clear by themselves after the update.
+
 ## [1.0.2] - 2026-12-10
 
 Home Assistant 2026.11 and 2026.12. Requires Home Assistant 2026.11.0 or newer.

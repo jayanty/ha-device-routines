@@ -382,6 +382,7 @@ max: 10
 
 variables:
   paused_entity: !input paused_until_entity
+  device_entity: !input target_entity
   # Read by nothing below: Device Routines enforces Respect manual changes and derives
   # the sun flags from the kinds. Carried here so that a change of any input changes the
   # automation Home Assistant renders, which is what makes a reload replace it.
@@ -558,34 +559,21 @@ actions:
                     alias: Not a refused action (PRD 5.4)
                     condition: not
                     conditions:
+                      # Read through the `device_entity` variable, never as a native state
+                      # condition on the device: these are the states and device classes
+                      # of other kinds of device, which a check of the values a device
+                      # can be in reports as never true (live finding F10, decision L88).
                       - alias: The device is a lock or an alarm panel, or its state is unknown
-                        condition: state
-                        entity_id: !input target_entity
-                        state:
-                          - unknown
-                          - unavailable
-                          - locked
-                          - unlocked
-                          - locking
-                          - unlocking
-                          - jammed
-                          - open
-                          - opening
-                          - disarmed
-                          - armed_home
-                          - armed_away
-                          - armed_night
-                          - armed_vacation
-                          - armed_custom_bypass
-                          - pending
-                          - arming
-                          - disarming
-                          - triggered
+                        condition: template
+                        value_template: >-
+                          {{ states(device_entity) in ['unknown', 'unavailable', 'locked', 'unlocked',
+                          'locking', 'unlocking', 'jammed', 'open', 'opening', 'disarmed',
+                          'armed_home', 'armed_away', 'armed_night', 'armed_vacation',
+                          'armed_custom_bypass', 'pending', 'arming', 'disarming', 'triggered'] }}
                       - alias: The device is a garage door, a gate, a door or a gas valve
-                        condition: state
-                        entity_id: !input target_entity
-                        attribute: device_class
-                        state: [garage, gate, door, gas]
+                        condition: template
+                        value_template: >-
+                          {{ state_attr(device_entity, 'device_class') in ['garage', 'gate', 'door', 'gas'] }}
                   - alias: Docked guard (the device is in its off state)
                     condition: state
                     entity_id: !input target_entity

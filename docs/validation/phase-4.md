@@ -138,6 +138,16 @@ in chat (O20).
 | Read after the deploy | `device_routines_deploy_status`, Health, the two switches, the routine automations | on disk `1ceb668` (`v1.0.2`) since 2026-12-11 05:24:22Z with a backup of `ddc73a4`; Health `unavailable` still, since nothing loads before the restart; auto deploy and auto restart `off`; both routine automations `on` | Pass | 2026-12-10 | L26 |
 | Restart requested | Owner log O23 | the restart that loads `v1.0.2` waits for the owner | Pending | 2026-12-10 | Jayant |
 
+### After the v1.0.2 restart: live finding F10 (decision L88)
+
+| Step | Method | Evidence | Result | Date | Approved by |
+| --- | --- | --- | --- | --- | --- |
+| O23 restart read | MCP reads of Health and Repairs; `pytest -m live` | the owner restarted at about 05:48Z; Health `ok` on `1ceb668`, version 1.0.2, core 2026.12.2, `blueprint_schema: 3`, `owned_count: 2`, `loaded_count: 2`, no issue; from Device Routines only the two conversion offers of 2026-10-18 (as designed); live suite 5 of 6, the sixth the new check below | Pass | 2026-12-10 | n/a (read only) |
+| F10 found | `repairs/list_issues` over MCP; Spook's installed source read over SSH (read only) | Spook's `automation_unknown_state_references` on both routine automations since 04:11Z, each naming 17 lock and alarm panel states for its switch, after the restart that loaded core 2026.12.2 and Spook 5.12.0; Spook reads the states of literal state conditions and triggers, leaves out disabled steps and follows no template variable | Found | 2026-12-10 | n/a (read only) |
+| F10 reproduced, first | Harness: `test_every_value_a_running_step_names_for_the_device_is_possible` over eight routine shapes on the v1.0.2 blueprint | fails on every shape: the 17 states and the 4 device classes of the refused action guard, named for a switch | Fail, as expected | 2026-12-10 | n/a |
+| F10 reproduced live | `pytest -m live`, `test_no_repairs_issue_names_a_routine` against the instance | fails with two `spook: automation_unknown_state_references` issues | Fail, as expected | 2026-12-10 | n/a (read only) |
+| F10 fixed (L88) | Harness: the same test, `tests/blueprint/test_refusals.py`, `test_schema.py`; the whole suite | every shape passes; the refusal matrix passes unchanged on the template guard; 2679 passed, 6 skipped (coverage 99.88 percent), `ruff`, `mypy --strict` and the style check clean | Pass | 2026-12-10 | n/a |
+
 ## Live rows
 
 Filled after restart R2 (plan Section 6.3).

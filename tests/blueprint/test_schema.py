@@ -56,6 +56,21 @@ NOT_PAUSED_TEMPLATE = (
     "{% set s = states(paused_entity) %}"
     "{{ s in ('unknown', 'unavailable', '') or as_datetime(s) <= now() }}"
 )
+REFUSED_STATES_TEMPLATE = (
+    "{{ states(device_entity) in ['unknown', 'unavailable', 'locked', 'unlocked',"
+    " 'locking', 'unlocking', 'jammed', 'open', 'opening', 'disarmed',"
+    " 'armed_home', 'armed_away', 'armed_night', 'armed_vacation',"
+    " 'armed_custom_bypass', 'pending', 'arming', 'disarming', 'triggered'] }}"
+)
+REFUSED_CLASSES_TEMPLATE = (
+    "{{ state_attr(device_entity, 'device_class') in ['garage', 'gate', 'door', 'gas'] }}"
+)
+# Decision L88: the refused action guard reads the device through a variable, so no
+# native step names a state or a device class the device can never have (F10).
+GUARD_TEMPLATES = {
+    REFUSED_STATES_TEMPLATE: "The device is a lock or an alarm panel, or its state is unknown",
+    REFUSED_CLASSES_TEMPLATE: "The device is a garage door, a gate, a door or a gas valve",
+}
 TRIGGER_IDS = {
     "scheduled_on",
     "scheduled_off",
@@ -568,7 +583,9 @@ def test_timer_done_has_the_caught_up_event_twin(blueprint: dict[str, Any]) -> N
     assert caught_up["event_data"] == {"device_id": Input("device_id")}
 
 
-def test_not_paused_is_the_only_template(blueprint: dict[str, Any]) -> None:
+def test_not_paused_and_the_refused_action_guard_are_the_only_templates(
+    blueprint: dict[str, Any],
+) -> None:
     template_conditions = [
         cond for cond in conditions_of(blueprint["actions"]) if cond["condition"] == "template"
     ]
@@ -583,13 +600,15 @@ def test_not_paused_is_the_only_template(blueprint: dict[str, Any]) -> None:
         if isinstance(node, Mapping) and node.get("event") == EVENT_ACTION_SKIPPED
     }
 
-    # L22: the one template condition is not_paused, wherever a branch repeats it.
+    # L22: not_paused, wherever a branch repeats it; L88: the two refused action checks.
     assert template_conditions
-    assert {cond["value_template"] for cond in template_conditions} == {NOT_PAUSED_TEMPLATE}
-    assert {cond["alias"] for cond in template_conditions} == {"Not paused"}
+    assert {cond["value_template"]: cond["alias"] for cond in template_conditions} == {
+        NOT_PAUSED_TEMPLATE: "Not paused",
+        **GUARD_TEMPLATES,
+    }
     # Every other Jinja string is data of the skipped action event, never logic.
     for path, value in jinja:
-        if value == NOT_PAUSED_TEMPLATE:
+        if value == NOT_PAUSED_TEMPLATE or value in GUARD_TEMPLATES:
             assert path[-1] == "value_template"
             continue
         assert path[-2] == "event_data", path

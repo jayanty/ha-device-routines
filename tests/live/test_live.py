@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import pytest
@@ -61,6 +62,57 @@ def test_no_open_issue_from_this_integration(live: Live) -> None:
 
     assert len(problems) == 1
     assert problems[0]["state"] == "off", problems[0]["attributes"]["issues"]
+
+
+ROUTINE_ID_PREFIX = "device_routines_"
+
+
+def routine_automations(states: list[dict[str, Any]]) -> set[str]:
+    """Return the entity ids and ids of the automations that carry M1 (a routine id)."""
+    found: set[str] = set()
+    for state in states:
+        identifier = str(state["attributes"].get("id", ""))
+        if state["entity_id"].startswith("automation.") and identifier.startswith(
+            ROUTINE_ID_PREFIX
+        ):
+            found.update({state["entity_id"], identifier})
+    return found
+
+
+def naming(issue: dict[str, Any], names: set[str]) -> bool:
+    """Tell whether an issue names one of these automations, wherever it says so."""
+    text = json.dumps(
+        [issue.get("issue_id"), issue.get("translation_placeholders"), issue.get("data")]
+    )
+    return any(name in text for name in names)
+
+
+def test_naming_finds_a_routine_in_placeholders_or_data() -> None:
+    names = {"automation.routine_a", "device_routines_0123"}
+
+    assert naming({"translation_placeholders": {"entity_id": "automation.routine_a"}}, names)
+    assert naming({"data": {"edit": "/config/automation/edit/device_routines_0123"}}, names)
+    assert not naming({"issue_id": "x", "translation_placeholders": {"a": "b"}}, names)
+
+
+def test_no_repairs_issue_names_a_routine(live: Live) -> None:
+    """No integration reports a problem with a routine's automation (live finding F10).
+
+    A routine is a plain automation, and other integrations inspect it too: Spook reads the
+    entities, states and attribute values it names. Anything they report about a routine is
+    a defect of the blueprint or the compiler, whatever integration says so. Run this a few
+    minutes after a restart: Spook inspects again before its issues are active.
+    """
+    routines = routine_automations(live.states())
+    issues = live.command("repairs/list_issues")["issues"]
+    found = sorted(
+        f"{issue['domain']}: {issue['translation_key']}"
+        for issue in issues
+        if not issue.get("ignored") and naming(issue, routines)
+    )
+
+    assert routines, "no routine automation on the instance"
+    assert found == []
 
 
 def test_share_of_unparsed_lines_is_reported(live: Live) -> None:

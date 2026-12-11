@@ -1,7 +1,8 @@
 """The read only live suite (TECH_SPEC 11.6): skipped unless local/live.env exists.
 
 local/live.env holds two lines, `HA_URL=http://<host>:8123` and `HA_TOKEN=<long lived
-token>`, and is never committed (local/ is ignored). Every request is a GET.
+token>`, and is never committed (local/ is ignored). Every request is a GET, or a read
+only WebSocket command such as `repairs/list_issues` (live finding F10).
 
 The suite runs under the Home Assistant test plugin like every other test (`pytest -m
 live`). The plugin blocks sockets, outbound connections and host name lookups in each
@@ -16,6 +17,7 @@ may run.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Iterable
 import json
 import os
@@ -26,6 +28,7 @@ import subprocess
 from typing import Any, Final
 import urllib.request
 
+import aiohttp
 import pytest
 
 REPO: Final = Path(__file__).resolve().parents[2]
@@ -84,6 +87,29 @@ class Live:
     def states(self) -> list[dict[str, Any]]:
         states: list[dict[str, Any]] = self.get("/api/states")
         return states
+
+    def command(self, command: str, **data: Any) -> Any:
+        """Send one read only WebSocket command and return its result."""
+        return asyncio.run(self._command(command, data))
+
+    async def _command(self, command: str, data: dict[str, Any]) -> Any:
+        url = re.sub(r"^http", "ws", self.url) + "/api/websocket"
+        timeout = aiohttp.ClientTimeout(total=20)
+        async with (
+            aiohttp.ClientSession(timeout=timeout) as session,
+            session.ws_connect(url) as socket_,
+        ):
+            hello = await socket_.receive_json()
+            assert hello["type"] == "auth_required", hello["type"]
+            await socket_.send_json({"type": "auth", "access_token": self.token})
+            auth = await socket_.receive_json()
+            assert auth["type"] == "auth_ok", auth["type"]
+            await socket_.send_json({"id": 1, "type": command, **data})
+            while True:
+                reply = await socket_.receive_json()
+                if reply.get("id") == 1 and reply.get("type") == "result":
+                    assert reply["success"], reply.get("error")
+                    return reply["result"]
 
 
 @pytest.fixture(scope="session")
